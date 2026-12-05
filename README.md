@@ -39,12 +39,12 @@ wallet exists.
 
 ## Image and Container Runtime
 
-| Property      | Value                                                                                                   |
-| ------------- | ------------------------------------------------------------------------------------------------------- |
+| Property      | Value                                                                                                  |
+| ------------- | ------------------------------------------------------------------------------------------------------ |
 | Image         | Custom `Dockerfile`: `debian:trixie-slim` plus the official `zebrad` release binary, checksum-verified |
-| Architectures | x86_64, aarch64 (the only two Zebra publishes release binaries for)                                     |
-| Entrypoint    | None. The daemon runs `zebrad -c /data/zebrad.toml start` in the foreground                             |
-| Extra tools   | `curl`, used by the sync and release-support health checks inside the container                         |
+| Architectures | x86_64, aarch64 (the only two Zebra publishes release binaries for)                                    |
+| Entrypoint    | None. The daemon runs `zebrad -c /data/zebrad.toml start` in the foreground                            |
+| Extra tools   | `curl`, used by the sync and release-support health checks inside the container                        |
 
 The image is not built from source. The pinned version, its git commit and
 the per-architecture SHA256 live in `startos/utils.ts`; the build fails if a
@@ -57,11 +57,12 @@ its RocksDB state on shutdown.
 
 One volume, `main`, mounted at `/data`.
 
-| Path                | Contents                                                                   |
-| ------------------- | -------------------------------------------------------------------------- |
-| `/data/zebrad.toml` | zebrad's config file (see File Models)                                     |
-| `/data/state/`      | Chain state (`state.cache_dir`). About 300 GB on Mainnet when synced       |
-| `/data/rpc/.cookie` | RPC auth cookie. zebrad writes a new random one on every start; mode 0600 |
+| Path                                | Contents                                                                  |
+| ----------------------------------- | ------------------------------------------------------------------------- |
+| `/data/zebrad.toml`                 | zebrad's config file (see File Models)                                    |
+| `/data/state/`                      | Chain state (`state.cache_dir`). About 300 GB on Mainnet when synced      |
+| `/data/state/network/mainnet.peers` | Peer cache (`network.cache_dir`), rewritten every 5 minutes               |
+| `/data/rpc/.cookie`                 | RPC auth cookie. zebrad writes a new random one on every start; mode 0600 |
 
 ## File Models
 
@@ -72,16 +73,17 @@ setting can be added by hand.
 
 These keys are **owned by the package** and reset on every init if edited:
 
-| Key                      | Value                                       | Why                                                 |
-| ------------------------ | ------------------------------------------- | --------------------------------------------------- |
-| `network.network`        | `"Mainnet"`                                 | Mainnet only                                        |
-| `network.listen_addr`    | `"[::]:8233"`                               | The P2P port the `p2p` interface binds              |
-| `state.cache_dir`        | `"/data/state"`                             | Excluded from backups by name                       |
-| `rpc.listen_addr`        | `"127.0.0.1:8232"` or `"[::]:8232"`         | Set by the Share RPC setting                        |
-| `rpc.cookie_dir`         | `"/data/rpc"`                               | Published path dependents mount                     |
-| `rpc.enable_cookie_auth` | `true`                                      | The only RPC credential                             |
-| `health.listen_addr`     | `"127.0.0.1:8080"`                          | zebrad's `/ready` endpoint, used by the sync check  |
-| `mining.miner_address`   | unset, or a valid mainnet `t1…`/`t3…`       | An invalid value would stop zebrad from starting    |
+| Key                      | Value                                 | Why                                                |
+| ------------------------ | ------------------------------------- | -------------------------------------------------- |
+| `network.network`        | `"Mainnet"`                           | Mainnet only                                       |
+| `network.listen_addr`    | `"[::]:8233"`                         | The P2P port the `p2p` interface binds             |
+| `network.cache_dir`      | `"/data/state"`                       | Zebra's default is outside the volume              |
+| `state.cache_dir`        | `"/data/state"`                       | Excluded from backups by name                      |
+| `rpc.listen_addr`        | `"127.0.0.1:8232"` or `"[::]:8232"`   | Set by the Share RPC setting                       |
+| `rpc.cookie_dir`         | `"/data/rpc"`                         | Published path dependents mount                    |
+| `rpc.enable_cookie_auth` | `true`                                | The only RPC credential                            |
+| `health.listen_addr`     | `"127.0.0.1:8080"`                    | zebrad's `/ready` endpoint, used by the sync check |
+| `mining.miner_address`   | unset, or a valid mainnet `t1…`/`t3…` | An invalid value would stop zebrad from starting   |
 
 ## Dependencies
 
@@ -89,10 +91,10 @@ None.
 
 ## Network Access and Interfaces
 
-| Interface  | Id    | Type | Port | Bound                       |
-| ---------- | ----- | ---- | ---- | --------------------------- |
-| Peer       | `p2p` | p2p  | 8233 | Always                      |
-| JSON-RPC   | `rpc` | api  | 8232 | Only when Share RPC is on   |
+| Interface | Id    | Type | Port | Bound                     |
+| --------- | ----- | ---- | ---- | ------------------------- |
+| Peer      | `p2p` | p2p  | 8233 | Always                    |
+| JSON-RPC  | `rpc` | api  | 8232 | Only when Share RPC is on |
 
 With Share RPC off, zebrad's RPC listens on `127.0.0.1` only and no interface
 is bound: no other service on the server can reach it. Turning it on moves the
@@ -144,11 +146,11 @@ This package creates none.
 
 ## Health Checks
 
-| Id               | Name            | What it reports                                                                 |
-| ---------------- | --------------- | ------------------------------------------------------------------------------- |
-| `zebrad`         | Node            | RPC port listening                                                              |
-| `sync`           | Chain Sync      | Synced, or progress (see below)                                                 |
-| `end-of-support` | Release Support | How long this Zebra release has left (see below)                                |
+| Id               | Name            | What it reports                                  |
+| ---------------- | --------------- | ------------------------------------------------ |
+| `zebrad`         | Node            | RPC port listening                               |
+| `sync`           | Chain Sync      | Synced, or progress (see below)                  |
+| `end-of-support` | Release Support | How long this Zebra release has left (see below) |
 
 **`sync`.** Green comes only from zebrad's own `/ready` endpoint, which
 requires at least one live peer, zebrad's syncer to report itself near the

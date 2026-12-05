@@ -79,6 +79,10 @@ Zebra is not Bitcoin Core. Several Bitcoin-family rules changed shape here; each
   drops an invalid value, so a hand edit cannot take the node down. Shielded addresses are left out
   on purpose: a unified address cannot be checked without F4Jumble, and passing one zebrad then
   rejects would stop the node.
+- **Every path zebrad writes must be on the volume.** Zebra's `network.cache_dir = true` means
+  `~/.cache/zebra`, which is outside `/data` in the container, so the peer cache was lost on every
+  restart until it was pinned to `/data/state`. When a Zebra bump adds a directory setting, check
+  `zebrad generate` for its default and pin it if it points at `~`.
 - **Clear fields with `update`, not `merge`.** `merge` skips undefined values, so clearing the miner
   address with it would silently keep paying the old one.
 - **The ids, ports and paths exported from `startos/utils.ts`, the health check ids, and the

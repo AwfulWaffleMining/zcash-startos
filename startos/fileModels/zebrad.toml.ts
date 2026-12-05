@@ -27,6 +27,12 @@ import {
  *   network.network       Mainnet only. Testnet/Regtest would need different
  *                         ports and a different address check.
  *   network.listen_addr   The P2P port the `p2p` interface binds.
+ *   network.cache_dir     The peer cache. Zebra's default (`true`) means
+ *                         `~/.cache/zebra`, which is OUTSIDE the volume in
+ *                         this container. Set to the state directory, which is
+ *                         where upstream's default layout puts it, so the
+ *                         peers file lands at `state/network/mainnet.peers`
+ *                         and the backup exclusion covers it.
  *   state.cache_dir       Inside the volume, under a subdirectory the backup
  *                         excludes by name.
  *   rpc.cookie_dir        A published path: dependents mount it read-only.
@@ -55,6 +61,9 @@ export const shape = z.looseObject({
   network: table({
     network: z.literal('Mainnet').catch('Mainnet'),
     listen_addr: z.literal(`[::]:${p2pPort}`).catch(`[::]:${p2pPort}`),
+    cache_dir: z
+      .literal(`${mountpoint}/${stateSubdir}`)
+      .catch(`${mountpoint}/${stateSubdir}`),
   }),
   state: table({
     cache_dir: z
